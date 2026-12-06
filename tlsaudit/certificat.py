@@ -3,8 +3,8 @@ import socket
 import ssl
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-
 import certifi
+import requests
 from cryptography import x509
 
 
@@ -95,3 +95,65 @@ def analyser_certificat(domaine: str, port: int = 443,
         chaine_valide=valide,
         erreur_chaine=erreur,
     )
+
+
+# ---------------------------------------------------------------------------
+# Étape 5 : en-tête HSTS (Strict-Transport-Security)
+# ---------------------------------------------------------------------------
+
+# Durée minimale conseillée : 180 jours, en secondes
+DUREE_MINIMALE = 15552000
+
+
+@dataclass
+class VerificationHSTS:
+    """Résultat de la vérification de l'en-tête HSTS."""
+    present: bool = False
+    duree: int = 0                      # max-age, en secondes
+    include_sous_domaines: bool = False
+    preload: bool = False
+    erreur: str = ""
+
+    def duree_suffisante(self, minimum: int = DUREE_MINIMALE) -> bool:
+        """True si HSTS est actif avec une durée d'au moins `minimum` secondes."""
+        return self.present and self.duree >= minimum
+
+
+def lire_hsts(valeur: str) -> VerificationHSTS:
+    """Analyse la valeur de l'en-tête, par exemple 'max-age=31536000; preload'."""
+    resultat = VerificationHSTS()
+    if not valeur:
+        return resultat
+    for morceau in valeur.split(";"):
+        morceau = morceau.strip().lower()
+        if morceau.startswith("max-age="):
+            nombre = morceau[len("max-age="):].strip('"')
+            if nombre.isdigit():
+                resultat.duree = int(nombre)
+        elif morceau == "includesubdomains":
+            resultat.include_sous_domaines = True
+        elif morceau == "preload":
+            resultat.preload = True
+    resultat.present = resultat.duree > 0
+    return resultat
+
+
+def verifier_hsts(domaine: str, port: int = 443,
+                  timeout: float = 5.0) -> VerificationHSTS:
+    """Fait une requête HTTPS et lit l'en-tête Strict-Transport-Security.
+
+    Si le certificat est invalide, les navigateurs ignorent HSTS : on
+    retourne alors "absent" avec la raison dans `erreur`.
+    Les autres erreurs réseau sont propagées à l'appelant.
+    """
+    url = f"https://{domaine}/" if port == 443 else f"https://{domaine}:{port}/"
+    entetes = {"User-Agent": "TLS-Audit/1.0 (projet etudiant)"}
+    try:
+        reponse = requests.get(url, headers=entetes, timeout=timeout,
+                               allow_redirects=False, stream=True)
+    except requests.exceptions.SSLError:
+        return VerificationHSTS(erreur="certificat invalide : HSTS ignoré")
+    try:
+        return lire_hsts(reponse.headers.get("Strict-Transport-Security", ""))
+    finally:
+        reponse.close()
