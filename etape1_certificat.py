@@ -6,12 +6,13 @@ import socket
 import ssl
 import sys
 
+import certifi
 from cryptography import x509
 
 
 def recuperer_certificat(domaine: str, port: int = 443, timeout: float = 5.0):
     """Ouvre une connexion TLS et retourne le certificat du serveur."""
-    contexte = ssl.create_default_context()
+    contexte = ssl.create_default_context(cafile=certifi.where())
     with socket.create_connection((domaine, port), timeout=timeout) as sock:
         with contexte.wrap_socket(sock, server_hostname=domaine) as tls:
             print(f"Version TLS négociée : {tls.version()}")
