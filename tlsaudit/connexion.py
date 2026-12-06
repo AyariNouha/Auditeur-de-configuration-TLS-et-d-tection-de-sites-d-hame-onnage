@@ -1,0 +1,1 @@
+"""Module connexion (à compléter)."""
