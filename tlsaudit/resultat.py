@@ -17,4 +17,5 @@ class ResultatAudit:
     note: str = ""
     raisons: list = field(default_factory=list)  # pourquoi cette note
     score_phishing: float = 0.0                  # rempli à l'étape IA
-    erreur: str = ""                             # domaine injoignable
+    erreur: str = ""                              # domaine injoignable
+    avertissements: list = field(default_factory=list)  # tests ayant échoué                           # domaine injoignable
