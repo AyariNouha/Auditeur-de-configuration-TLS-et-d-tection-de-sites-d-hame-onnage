@@ -25,8 +25,9 @@ def texte_suite(accepte) -> str:
 
 def afficher_resultat(r: ResultatAudit, port: int = 443) -> None:
     """Affiche toutes les étapes de l'audit d'un domaine, puis sa note."""
+    port_affiche = r.port if port == 443 and getattr(r, "port", 443) != 443 else port
     print(LIGNE)
-    print(f"  AUDIT TLS : {r.domaine}:{port}")
+    print(f"  AUDIT TLS : {r.domaine}:{port_affiche}")
     print(LIGNE)
 
     print("\n[1] Versions TLS")
@@ -89,6 +90,7 @@ def afficher_tableau(resultats: list) -> None:
     print(f"{'Domaine':<30}{'Note':<6}{'Score':<7}Problème principal")
     print("-" * len(LIGNE))
     for r in resultats:
+        dom = f"{r.domaine}:{r.port}" if getattr(r, "port", 443) != 443 else r.domaine
         probleme = r.raisons[0] if r.raisons else ""
-        print(f"{r.domaine:<30}{r.note:<6}{r.score:<7}{probleme}")
+        print(f"{dom:<30}{r.note:<6}{r.score:<7}{probleme}")
     print(LIGNE)

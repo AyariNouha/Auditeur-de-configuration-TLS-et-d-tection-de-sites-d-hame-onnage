@@ -5,10 +5,12 @@ Exemples :
     python audit.py --input domaines.txt
 """
 import argparse
+import os
 import sys
 
 from tlsaudit.affichage import afficher_resultat, afficher_tableau
 from tlsaudit.auditeur import Auditeur, valider_domaine
+from tlsaudit.rapport import Rapport
 
 AVERTISSEMENT = """\
 ==============================================================
@@ -35,16 +37,37 @@ def lire_arguments() -> argparse.Namespace:
                          help="pause en secondes entre deux domaines (défaut : 1)")
     parseur.add_argument("--details", action="store_true",
                          help="affiche le détail de chaque domaine d'une liste")
+    parseur.add_argument("--output", "-o",
+                         help="nom de base des rapports (sans extension)")
+    parseur.add_argument("--format", choices=["csv", "html", "both"],
+                         default="both",
+                         help="format des rapports générés (défaut : both)")
+    parseur.add_argument("--ca",
+                         help="fichier CA PEM pour les tests locaux (mode dev uniquement)")
     arguments = parseur.parse_args()
     if arguments.delay < 0:
         parseur.error("--delay doit être positif")
     return arguments
 
 
+def _nettoyer_nom_sortie(nom: str) -> str:
+    """Retire l'extension .csv ou .html éventuelle d'un chemin de sortie."""
+    racine, extension = os.path.splitext(nom)
+    if extension.lower() in (".csv", ".html"):
+        return racine
+    return nom
+
+
 def main() -> int:
     arguments = lire_arguments()
+    mode_dev = os.environ.get("TLS_AUDIT_MODE") == "dev"
+    if arguments.ca and not mode_dev:
+        print("Erreur : l'option --ca est réservée au mode développement "
+              "(TLS_AUDIT_MODE=dev).", file=sys.stderr)
+        return 2
     print(AVERTISSEMENT)
-    auditeur = Auditeur(port=arguments.port, delai=arguments.delay)
+    auditeur = Auditeur(port=arguments.port, delai=arguments.delay,
+                        ca_file=arguments.ca)
 
     if arguments.domain:
         domaine = valider_domaine(arguments.domain)
@@ -75,6 +98,23 @@ def main() -> int:
             afficher_resultat(resultat, arguments.port)
     else:
         afficher_tableau(resultats)
+
+    if arguments.output:
+        base = _nettoyer_nom_sortie(arguments.output)
+        rapport = Rapport()
+        try:
+            if arguments.format in ("csv", "both"):
+                chemin_csv = f"{base}.csv"
+                rapport.generer_csv(resultats, chemin_csv)
+                print(f"Rapport CSV écrit : {chemin_csv}")
+            if arguments.format in ("html", "both"):
+                chemin_html = f"{base}.html"
+                rapport.generer_html(resultats, chemin_html)
+                print(f"Rapport HTML écrit : {chemin_html}")
+        except OSError as erreur:
+            print(f"Erreur : écriture du rapport impossible ({erreur}).",
+                  file=sys.stderr)
+            return 1
     return 0
 
 

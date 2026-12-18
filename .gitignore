@@ -2,4 +2,7 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-rapport.*
+/rapport.*
+/rapport_local.*
+data/ca_test.pem
+data/brut/

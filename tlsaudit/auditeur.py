@@ -27,9 +27,11 @@ def valider_domaine(texte: str) -> Optional[str]:
 class Auditeur:
     """Chef d'orchestre : appelle les tests dans l'ordre et calcule la note."""
 
-    def __init__(self, port: int = 443, delai: float = 1.0):
+    def __init__(self, port: int = 443, delai: float = 1.0,
+                 ca_file: Optional[str] = None):
         self.port = port
         self.delai = delai          # pause entre deux domaines (limitation du débit)
+        self.ca_file = ca_file
         self.notation = Notation()
 
     def lire_domaines(self, fichier: str):
@@ -62,7 +64,7 @@ class Auditeur:
 
     def auditer_domaine(self, domaine: str) -> ResultatAudit:
         """Audite un domaine. Une erreur ne doit jamais arrêter le programme."""
-        resultat = ResultatAudit(domaine=domaine)
+        resultat = ResultatAudit(domaine=domaine, port=self.port)
         try:
             resultat.versions_acceptees = tester_toutes_versions(domaine, self.port)
         except OSError as erreur:       # domaine injoignable : inutile d'insister
@@ -74,10 +76,12 @@ class Auditeur:
         if suites is not None:
             resultat.suites_testees = suites
             resultat.suites_faibles = suites_faibles_acceptees(suites)
-        resultat.certificat = self._essayer(resultat, "Certificat",
-                                            analyser_certificat, domaine, self.port)
-        resultat.hsts = self._essayer(resultat, "HSTS",
-                                      verifier_hsts, domaine, self.port)
+        resultat.certificat = self._essayer(
+            resultat, "Certificat", analyser_certificat,
+            domaine, self.port, 5.0, self.ca_file)
+        resultat.hsts = self._essayer(
+            resultat, "HSTS", verifier_hsts,
+            domaine, self.port, 5.0, self.ca_file)
         self.notation.noter(resultat)
         return resultat
 
