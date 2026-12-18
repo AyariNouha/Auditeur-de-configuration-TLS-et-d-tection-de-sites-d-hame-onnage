@@ -177,3 +177,19 @@ def test_cli_oserror_ecriture_rapport_retourne_1(tmp_path, monkeypatch, capsys):
     assert code == 1
     assert "Erreur" in capsys.readouterr().err
 
+
+def test_port_non_standard_affiche_dans_csv_et_html(tmp_path):
+    r = _resultat_exemple()
+    r.domaine = "localhost"
+    r.port = 8441
+    chemin_csv = tmp_path / "port.csv"
+    chemin_html = tmp_path / "port.html"
+    Rapport().generer_csv([r], str(chemin_csv))
+    Rapport().generer_html([r], str(chemin_html))
+
+    with open(chemin_csv, encoding="utf-8-sig", newline="") as f:
+        lignes = list(csv.reader(f, delimiter=";"))
+    assert lignes[1][0] == "localhost:8441"
+    assert "localhost:8441" in chemin_html.read_text(encoding="utf-8")
+
+

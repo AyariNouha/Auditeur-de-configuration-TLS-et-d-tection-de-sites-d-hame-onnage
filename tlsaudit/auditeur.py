@@ -64,7 +64,7 @@ class Auditeur:
 
     def auditer_domaine(self, domaine: str) -> ResultatAudit:
         """Audite un domaine. Une erreur ne doit jamais arrêter le programme."""
-        resultat = ResultatAudit(domaine=domaine)
+        resultat = ResultatAudit(domaine=domaine, port=self.port)
         try:
             resultat.versions_acceptees = tester_toutes_versions(domaine, self.port)
         except OSError as erreur:       # domaine injoignable : inutile d'insister

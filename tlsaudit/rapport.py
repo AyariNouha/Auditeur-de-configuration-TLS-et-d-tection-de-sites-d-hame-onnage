@@ -91,6 +91,12 @@ def _classe_note(note: str) -> str:
     return "note-na"
 
 
+def _domaine_affiche(resultat: ResultatAudit) -> str:
+    """Retourne 'domaine:port' si le port diffère de 443, sinon 'domaine'."""
+    port = getattr(resultat, "port", 443)
+    return f"{resultat.domaine}:{port}" if port != 443 else resultat.domaine
+
+
 def _probleme_principal(resultat: ResultatAudit) -> str:
     """Retourne le problème principal affiché dans le tableau récapitulatif."""
     if resultat.erreur:
@@ -235,7 +241,7 @@ class Rapport:
                 c = r.certificat
                 h = r.hsts
                 ligne = [
-                    r.domaine,
+                    _domaine_affiche(r),
                     r.note,
                     r.score,
                     _formater_raisons(r.raisons),
@@ -269,7 +275,7 @@ class Rapport:
         lignes_tableau = []
         blocs_details = []
         for r in resultats:
-            dom = html.escape(r.domaine, quote=True)
+            dom = html.escape(_domaine_affiche(r), quote=True)
             note_esc = html.escape(r.note or "N/A", quote=True)
             classe = _classe_note(r.note)
             risque = (
@@ -334,7 +340,7 @@ class Rapport:
 def _construire_details_html(r: ResultatAudit) -> str:
     """Construit le bloc <details> complet d'un domaine avec échappement HTML."""
     esc = lambda valeur: html.escape(str(valeur), quote=True)
-    dom = esc(r.domaine)
+    dom = esc(_domaine_affiche(r))
     note_esc = esc(r.note or "N/A")
     classe = _classe_note(r.note)
 

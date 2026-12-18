@@ -20,3 +20,4 @@ class ResultatAudit:
     score_phishing: Optional[float] = None       # rempli à l'étape IA
     erreur: str = ""                              # domaine injoignable
     avertissements: list = field(default_factory=list)  # tests ayant échoué
+    port: int = 443
