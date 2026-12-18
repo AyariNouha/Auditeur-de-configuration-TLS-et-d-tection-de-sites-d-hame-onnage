@@ -3,6 +3,7 @@ import socket
 import ssl
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from typing import Optional
 import certifi
 import requests
 from cryptography import x509
@@ -54,12 +55,13 @@ def _lire_certificat(domaine: str, port: int, timeout: float):
     return x509.load_der_x509_certificate(brut)
 
 
-def _verifier_chaine(domaine: str, port: int, timeout: float):
+def _verifier_chaine(domaine: str, port: int, timeout: float,
+                     cafile: Optional[str] = None):
     """Refait une connexion AVEC vérification complète.
 
     Retourne (True, "") si tout est valide, sinon (False, raison).
     """
-    contexte = ssl.create_default_context(cafile=certifi.where())
+    contexte = ssl.create_default_context(cafile=cafile or certifi.where())
     try:
         with socket.create_connection((domaine, port), timeout=timeout) as sock:
             with contexte.wrap_socket(sock, server_hostname=domaine):
@@ -80,13 +82,14 @@ def _noms_couverts(certificat) -> list:
 
 
 def analyser_certificat(domaine: str, port: int = 443,
-                        timeout: float = 5.0) -> AnalyseCertificat:
+                        timeout: float = 5.0,
+                        cafile: Optional[str] = None) -> AnalyseCertificat:
     """Analyse le certificat d'un domaine.
 
     Les erreurs réseau (timeout, nom inconnu) sont propagées à l'appelant.
     """
     certificat = _lire_certificat(domaine, port, timeout)
-    valide, erreur = _verifier_chaine(domaine, port, timeout)
+    valide, erreur = _verifier_chaine(domaine, port, timeout, cafile=cafile)
     return AnalyseCertificat(
         emetteur=certificat.issuer.rfc4514_string(),
         date_debut=certificat.not_valid_before_utc,
@@ -139,7 +142,8 @@ def lire_hsts(valeur: str) -> VerificationHSTS:
 
 
 def verifier_hsts(domaine: str, port: int = 443,
-                  timeout: float = 5.0) -> VerificationHSTS:
+                  timeout: float = 5.0,
+                  cafile: Optional[str] = None) -> VerificationHSTS:
     """Fait une requête HTTPS et lit l'en-tête Strict-Transport-Security.
 
     Si le certificat est invalide, les navigateurs ignorent HSTS : on
@@ -150,7 +154,8 @@ def verifier_hsts(domaine: str, port: int = 443,
     entetes = {"User-Agent": "TLS-Audit/1.0 (projet etudiant)"}
     try:
         reponse = requests.get(url, headers=entetes, timeout=timeout,
-                               allow_redirects=False, stream=True)
+                               allow_redirects=False, stream=True,
+                               verify=cafile or certifi.where())
     except requests.exceptions.SSLError:
         return VerificationHSTS(erreur="certificat invalide : HSTS ignoré")
     try:
