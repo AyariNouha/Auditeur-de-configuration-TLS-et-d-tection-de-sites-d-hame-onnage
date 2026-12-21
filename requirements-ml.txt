@@ -1,0 +1,5 @@
+# Dépendances d'entraînement IA (épinglées pour reproductibilité Docker/local)
+scikit-learn==1.10.0
+joblib==1.6.0
+pandas>=2.2
+tldextract>=5.1

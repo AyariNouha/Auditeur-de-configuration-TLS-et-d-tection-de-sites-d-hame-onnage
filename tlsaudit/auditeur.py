@@ -6,6 +6,7 @@ from typing import Callable, Optional
 from tlsaudit.certificat import analyser_certificat, verifier_hsts
 from tlsaudit.connexion import (suites_faibles_acceptees,
                                 tester_suites_faibles, tester_toutes_versions)
+from tlsaudit.ia import DetecteurPhishing
 from tlsaudit.notation import Notation
 from tlsaudit.resultat import ResultatAudit
 
@@ -28,11 +29,15 @@ class Auditeur:
     """Chef d'orchestre : appelle les tests dans l'ordre et calcule la note."""
 
     def __init__(self, port: int = 443, delai: float = 1.0,
-                 ca_file: Optional[str] = None):
+                 ca_file: Optional[str] = None,
+                 detecteur_phishing: Optional[DetecteurPhishing] = None):
         self.port = port
         self.delai = delai          # pause entre deux domaines (limitation du débit)
         self.ca_file = ca_file
         self.notation = Notation()
+        self.detecteur_phishing = (
+            detecteur_phishing if detecteur_phishing is not None else DetecteurPhishing()
+        )
 
     def lire_domaines(self, fichier: str):
         """Lit un fichier (un domaine par ligne).
@@ -61,6 +66,9 @@ class Auditeur:
         except OSError as erreur:
             resultat.avertissements.append(f"{nom_test} impossible : {erreur}")
             return None
+        except Exception as erreur:
+            resultat.avertissements.append(f"{nom_test} illisible : {erreur}")
+            return None
 
     def auditer_domaine(self, domaine: str) -> ResultatAudit:
         """Audite un domaine. Une erreur ne doit jamais arrêter le programme."""
@@ -83,6 +91,10 @@ class Auditeur:
             resultat, "HSTS", verifier_hsts,
             domaine, self.port, 5.0, self.ca_file)
         self.notation.noter(resultat)
+        # Indice statistique uniquement : ne modifie jamais la note A-F
+        resultat.score_phishing = self.detecteur_phishing.predire(
+            resultat.certificat, domaine
+        )
         return resultat
 
     def lancer_audit(self, domaines: list,

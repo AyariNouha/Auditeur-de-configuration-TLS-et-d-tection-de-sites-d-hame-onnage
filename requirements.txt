@@ -2,4 +2,5 @@ cryptography>=42
 requests
 scikit-learn
 pandas
+tldextract
 pytest
