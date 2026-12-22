@@ -5,6 +5,7 @@ import html
 import re
 from typing import Optional
 
+from tlsaudit.ia import niveau_risque_score
 from tlsaudit.resultat import ResultatAudit
 
 COLONNES_CSV = [
@@ -325,11 +326,14 @@ class Rapport:
             "<table>\n"
             "<thead><tr>"
             "<th>Domaine</th><th>Note</th><th>Score</th>"
-            "<th>Risque phishing</th><th>Problème principal</th>"
+            "<th>Indice de ressemblance avec des certificats de phishing</th>"
+            "<th>Problème principal</th>"
             "</tr></thead>\n"
             "<tbody>\n"
             + "\n".join(lignes_tableau)
             + "\n</tbody>\n</table>\n</div>\n"
+            "<p class=\"meta\">Note IA : indice de ressemblance avec des certificats "
+            "de phishing. Indice à faible fiabilité, pas une preuve.</p>\n"
             + "\n".join(blocs_details)
             + "\n</div>\n</body>\n</html>\n"
         )
@@ -408,6 +412,16 @@ def _construire_details_html(r: ResultatAudit) -> str:
         items_av = "".join(f"<li>{esc(av)}</li>" for av in r.avertissements)
         avert_html = f"<div class=\"bloc\"><h3>Avertissements</h3><ul>{items_av}</ul></div>"
 
+    if r.score_phishing is not None:
+        niveau = niveau_risque_score(r.score_phishing)
+        bloc_ia = (
+            "<div class=\"bloc\"><h3>6. Indice de ressemblance avec des certificats de phishing</h3>"
+            f"<ul><li>Score : {round(r.score_phishing * 100)} % ({esc(niveau or '')})</li>"
+            "<li>Indice à faible fiabilité, pas une preuve.</li></ul></div>\n"
+        )
+    else:
+        bloc_ia = ""
+
     return (
         "<details>\n"
         f"<summary><span class=\"badge {classe}\">{note_esc}</span>"
@@ -421,6 +435,7 @@ def _construire_details_html(r: ResultatAudit) -> str:
         f"<div class=\"bloc\"><h3>4. HSTS</h3><ul>{bloc_hsts}</ul></div>\n"
         f"<div class=\"bloc\"><h3>5. Note finale ({note_esc} - {r.score}/100)</h3>"
         f"<ul>{raisons_html}</ul></div>\n"
+        f"{bloc_ia}"
         f"{avert_html}"
         "</div>\n</details>"
     )

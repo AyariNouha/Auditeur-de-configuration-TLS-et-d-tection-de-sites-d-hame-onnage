@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: tls-audit-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: TLS_AUDIT_MODE
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: https://tls-audit.vercel.app

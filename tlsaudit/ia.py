@@ -26,6 +26,21 @@ CHEMIN_METRIQUES_DEFAUT = os.path.join(
 SEUIL_RISQUE_MOYEN_DEFAUT = 0.4498
 SEUIL_RISQUE_ELEVE_DEFAUT = 0.6297
 
+
+def niveau_risque_score(
+    score: Optional[float],
+    seuil_moyen: float = SEUIL_RISQUE_MOYEN_DEFAUT,
+    seuil_eleve: float = SEUIL_RISQUE_ELEVE_DEFAUT,
+) -> Optional[str]:
+    """Classe un score dans 'faible', 'moyen' ou 'eleve' sans recharger le modèle."""
+    if score is None:
+        return None
+    if score >= seuil_eleve:
+        return "eleve"
+    if score >= seuil_moyen:
+        return "moyen"
+    return "faible"
+
 # Variables d'entraînement (calculées sur le domaine enregistrable pour éviter
 # l'artefact de construction des listes : Tranco ne liste que le domaine racine).
 NOMS_CARACTERISTIQUES = [

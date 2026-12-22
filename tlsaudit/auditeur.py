@@ -9,6 +9,7 @@ from tlsaudit.connexion import (suites_faibles_acceptees,
 from tlsaudit.ia import DetecteurPhishing
 from tlsaudit.notation import Notation
 from tlsaudit.resultat import ResultatAudit
+from tlsaudit.securite import CibleBloqueeError, valider_cible
 
 # Un nom de domaine : étiquettes de 1 à 63 caractères (lettres, chiffres, tirets)
 ETIQUETTE = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
@@ -30,10 +31,12 @@ class Auditeur:
 
     def __init__(self, port: int = 443, delai: float = 1.0,
                  ca_file: Optional[str] = None,
-                 detecteur_phishing: Optional[DetecteurPhishing] = None):
+                 detecteur_phishing: Optional[DetecteurPhishing] = None,
+                 lever_si_bloquee: bool = False):
         self.port = port
         self.delai = delai          # pause entre deux domaines (limitation du débit)
         self.ca_file = ca_file
+        self.lever_si_bloquee = lever_si_bloquee
         self.notation = Notation()
         self.detecteur_phishing = (
             detecteur_phishing if detecteur_phishing is not None else DetecteurPhishing()
@@ -63,6 +66,8 @@ class Auditeur:
         """Lance un test. S'il échoue, note l'avertissement et continue."""
         try:
             return fonction(*arguments)
+        except CibleBloqueeError:
+            raise
         except OSError as erreur:
             resultat.avertissements.append(f"{nom_test} impossible : {erreur}")
             return None
@@ -74,7 +79,15 @@ class Auditeur:
         """Audite un domaine. Une erreur ne doit jamais arrêter le programme."""
         resultat = ResultatAudit(domaine=domaine, port=self.port)
         try:
+            domaine = valider_cible(domaine, port=self.port, ca_file=self.ca_file)
+            resultat.domaine = domaine
             resultat.versions_acceptees = tester_toutes_versions(domaine, self.port)
+        except CibleBloqueeError as erreur:
+            if self.lever_si_bloquee:
+                raise
+            resultat.erreur = str(erreur)
+            self.notation.noter(resultat)
+            return resultat
         except OSError as erreur:       # domaine injoignable : inutile d'insister
             resultat.erreur = f"Connexion impossible : {erreur}"
             self.notation.noter(resultat)

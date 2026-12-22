@@ -1,5 +1,5 @@
 """Affichage des résultats d'audit dans le terminal."""
-from tlsaudit.ia import DetecteurPhishing
+from tlsaudit.ia import niveau_risque_score
 from tlsaudit.resultat import ResultatAudit
 
 LIGNE = "=" * 60
@@ -79,11 +79,12 @@ def afficher_resultat(r: ResultatAudit, port: int = 443) -> None:
         print(f"    - {raison}")
 
     if r.score_phishing is not None:
-        niveau = DetecteurPhishing().niveau_risque(r.score_phishing)
-        print(f"\n[6] Risque phishing (IA) : {round(r.score_phishing * 100)} % "
-              f"({niveau} — indice statistique, pas une preuve)")
+        niveau = niveau_risque_score(r.score_phishing)
+        print(f"\n[6] Indice de ressemblance avec des certificats de phishing : "
+              f"{round(r.score_phishing * 100)} % "
+              f"({niveau} — Indice à faible fiabilité, pas une preuve)")
     else:
-        print("\n[6] Risque phishing (IA) : non calculé")
+        print("\n[6] Indice de ressemblance avec des certificats de phishing : non calculé")
 
     if r.avertissements:
         print("\nAvertissements")

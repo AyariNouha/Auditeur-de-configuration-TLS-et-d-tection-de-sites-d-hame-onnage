@@ -1,0 +1,17 @@
+.git/
+.gitignore
+.pytest_cache/
+__pycache__/
+*.pyc
+venv/
+.env
+.env.*
+!.env.example
+data/
+scripts/
+tests/
+docs/
+rapport*
+serveur_test.py
+etape*.py
+domaines.txt

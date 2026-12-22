@@ -1,7 +1,8 @@
 """Connexion TLS : teste les versions de protocole acceptées par un serveur."""
-import socket
 import ssl
 import warnings
+
+from tlsaudit.securite import ouvrir_connexion
 
 # Nom affiché -> version du module ssl
 VERSIONS = {
@@ -46,7 +47,7 @@ def tester_version(domaine: str, version: str, port: int = 443,
     if contexte is None:
         return None
     try:
-        with socket.create_connection((domaine, port), timeout=timeout) as sock:
+        with ouvrir_connexion(domaine, port, timeout=timeout) as sock:
             with contexte.wrap_socket(sock, server_hostname=domaine):
                 return True
     except ssl.SSLError as erreur:
@@ -104,7 +105,7 @@ def tester_suite(domaine: str, suite_openssl: str, port: int = 443,
     except (ssl.SSLError, ValueError):
         return None  # cette machine ne connaît pas cette suite
     try:
-        with socket.create_connection((domaine, port), timeout=timeout) as sock:
+        with ouvrir_connexion(domaine, port, timeout=timeout) as sock:
             with contexte.wrap_socket(sock, server_hostname=domaine):
                 return True
     except ssl.SSLError as erreur:
